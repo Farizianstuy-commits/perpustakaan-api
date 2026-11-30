@@ -1,0 +1,8 @@
+services:
+  api:
+    build: .
+    image: perpustakaan-api:latest
+    container_name: perpustakaan-api
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
