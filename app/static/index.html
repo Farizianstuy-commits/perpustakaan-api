@@ -1,1 +1,259 @@
-<h1>placeholder</h1>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perpustakaan Mini</title>
+<style>
+  :root { --bg:#f5f6fa; --card:#fff; --text:#1f2430; --muted:#6b7280; --line:#e3e6ee;
+          --accent:#2563eb; --ok:#15803d; --err:#b91c1c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151c; --card:#1b1f2a; --text:#e8eaf0; --muted:#9aa3b5; --line:#2c3243;
+            --accent:#60a5fa; --ok:#4ade80; --err:#f87171; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px 4px; }
+  h1 { margin:0; font-size:1.4rem; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:.9rem; }
+  main { display:grid; gap:16px; padding:16px 24px 32px; max-width:1100px; margin:auto; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { margin:0 0 12px; font-size:1.05rem; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  input, select, button { font:inherit; padding:7px 10px; border-radius:6px; border:1px solid var(--line);
+          background:var(--bg); color:var(--text); }
+  button { cursor:pointer; background:var(--accent); color:#fff; border:none; }
+  button.sekunder { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  button.bahaya { background:var(--err); }
+  button.kecil { padding:4px 8px; font-size:.8rem; }
+  .tabel-bungkus { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; }
+  .aksi { display:flex; gap:4px; }
+  #log { font-family: ui-monospace, monospace; font-size:.8rem; background:var(--bg);
+         border:1px solid var(--line); border-radius:6px; padding:10px; max-height:260px; overflow:auto; }
+  .log-item { margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed var(--line); }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  pre { margin:4px 0 0; white-space:pre-wrap; word-break:break-word; }
+  #statistik { color:var(--muted); font-size:.85rem; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 Perpustakaan Mini</h1>
+  <p>Client (browser) &rarr; request HTTP/JSON &rarr; Server (Flask API) &rarr; response JSON</p>
+</header>
+<main>
+  <section>
+    <h2>Transaksi</h2>
+    <div class="row">
+      <input id="peminjam" placeholder="Nama peminjam">
+      <input id="terlambat" type="number" placeholder="Hari terlambat (0)" min="0">
+      <span style="color:var(--muted);font-size:.85rem">Dipakai oleh tombol Pinjam / Kembali di tabel.</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Daftar Buku</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input id="cari" placeholder="Cari judul / penulis">
+      <select id="filter-tipe">
+        <option value="">Semua tipe</option><option value="cetak">Cetak</option><option value="digital">Digital</option>
+      </select>
+      <button id="btn-cari">Cari</button>
+      <button id="btn-muat" class="sekunder">Muat Ulang</button>
+    </div>
+    <div class="tabel-bungkus">
+      <table>
+        <thead><tr><th>ID</th><th>Tipe</th><th>Judul</th><th>Penulis</th><th>Stok</th><th>Detail</th><th>Aksi</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="statistik"></div>
+  </section>
+
+  <section>
+    <h2>Tambah Buku</h2>
+    <p style="margin:0 0 10px;color:var(--muted);font-size:.85rem">
+      Sengaja tanpa validasi di browser: kosongkan kolom lalu kirim untuk melihat validasi server (400).</p>
+    <div class="row">
+      <select id="f-tipe"><option value="cetak">Cetak</option><option value="digital">Digital</option></select>
+      <input id="f-judul" placeholder="Judul">
+      <input id="f-penulis" placeholder="Penulis">
+      <input id="f-stok" type="number" placeholder="Stok">
+      <input id="f-halaman" type="number" placeholder="Halaman">
+      <input id="f-ukuran" type="number" step="0.1" placeholder="Ukuran (MB)" style="display:none">
+      <button id="btn-tambah">Tambah</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Simulasi Error (untuk demo)</h2>
+    <div class="row">
+      <button class="sekunder" data-sim="404">GET buku id 999 (404)</button>
+      <button class="sekunder" data-sim="400">GET buku id "abc" (400)</button>
+      <button class="sekunder" data-sim="405">DELETE /api/buku (405)</button>
+      <button class="sekunder" data-sim="500">Error server (500)</button>
+      <button class="sekunder" data-sim="koneksi">Koneksi gagal</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Log Request &amp; Response</h2>
+    <div id="log"><span style="color:var(--muted)">Belum ada request.</span></div>
+  </section>
+</main>
+
+<script>
+const API = "/api";
+const $ = (id) => document.getElementById(id);
+
+function tampilLog(metode, url, status, data) {
+  if ($("log").firstElementChild && !$("log").firstElementChild.classList.contains("log-item")) {
+    $("log").textContent = "";
+  }
+  const item = document.createElement("div");
+  item.className = "log-item";
+  const judul = document.createElement("div");
+  const sukses = typeof status === "number" && status >= 200 && status < 300;
+  judul.className = sukses ? "ok" : "err";
+  judul.textContent = metode + " " + url + " -> " + status;
+  const isi = document.createElement("pre");
+  isi.textContent = JSON.stringify(data, null, 2);
+  item.append(judul, isi);
+  $("log").prepend(item);
+}
+
+// Semua komunikasi ke server lewat satu fungsi ini.
+// try-catch menangani koneksi gagal agar halaman tidak error.
+async function kirim(metode, path, body, base = API) {
+  const opsi = { method: metode, headers: {} };
+  if (body !== undefined) {
+    opsi.headers["Content-Type"] = "application/json";
+    opsi.body = JSON.stringify(body);
+  }
+  try {
+    const res = await fetch(base + path, opsi);
+    const data = await res.json().catch(() => null);
+    tampilLog(metode, base + path, res.status, data);
+    return { ok: res.ok, status: res.status, data };
+  } catch (err) {
+    tampilLog(metode, base + path, "KONEKSI GAGAL", { pesan: "Tidak dapat menghubungi server: " + err.message });
+    return { ok: false, status: 0, data: null };
+  }
+}
+
+function angka(nilai) { return nilai.trim() === "" ? "" : Number(nilai); }
+
+function sel(teks, kelas) {
+  const td = document.createElement("td");
+  td.textContent = teks;
+  if (kelas) td.className = kelas;
+  return td;
+}
+
+function tombol(teks, kelas, aksi) {
+  const b = document.createElement("button");
+  b.textContent = teks;
+  b.className = "kecil " + (kelas || "");
+  b.addEventListener("click", aksi);
+  return b;
+}
+
+function gambar(buku) {
+  const tbody = $("tbody");
+  const tr = document.createElement("tr");
+  const detail = buku.tipe === "cetak" ? buku.halaman + " hlm" : buku.ukuran_mb + " MB";
+  const stok = buku.stok === null ? "∞" : String(buku.stok);
+  tr.append(sel(buku.id), sel(buku.tipe), sel(buku.judul), sel(buku.penulis), sel(stok), sel(detail));
+  const aksi = document.createElement("td");
+  const wadah = document.createElement("div");
+  wadah.className = "aksi";
+  wadah.append(
+    tombol("Pinjam", "", () => transaksi(buku.id, "pinjam")),
+    tombol("Kembali", "sekunder", () => transaksi(buku.id, "kembali")),
+    tombol("Hapus", "bahaya", () => hapus(buku.id))
+  );
+  aksi.append(wadah);
+  tr.append(aksi);
+  tbody.append(tr);
+}
+
+async function muatBuku() {
+  const params = new URLSearchParams();
+  if ($("cari").value.trim()) params.set("q", $("cari").value.trim());
+  if ($("filter-tipe").value) params.set("tipe", $("filter-tipe").value);
+  const qs = params.toString() ? "?" + params.toString() : "";
+  const hasil = await kirim("GET", "/buku" + qs);
+  $("tbody").textContent = "";
+  if (hasil.ok) hasil.data.data.forEach(gambar);
+  muatStatistik();
+}
+
+async function muatStatistik() {
+  try {
+    const res = await fetch(API + "/statistik");
+    const { data } = await res.json();
+    $("statistik").textContent =
+      "Total judul: " + data.total_judul + " | Pinjaman aktif: " + data.pinjaman_aktif +
+      " | Total denda: Rp" + data.total_denda;
+  } catch (err) {
+    $("statistik").textContent = "Statistik tidak dapat dimuat.";
+  }
+}
+
+async function transaksi(id, jenis) {
+  const body = { peminjam: $("peminjam").value };
+  if (jenis === "kembali") body.hari_terlambat = $("terlambat").value === "" ? 0 : Number($("terlambat").value);
+  await kirim("POST", "/buku/" + id + "/" + jenis, body);
+  muatBuku();
+}
+
+async function hapus(id) {
+  if (!confirm("Hapus buku dengan ID " + id + "?")) return;
+  await kirim("DELETE", "/buku/" + id);
+  muatBuku();
+}
+
+async function tambah() {
+  const tipe = $("f-tipe").value;
+  const body = { tipe, judul: $("f-judul").value, penulis: $("f-penulis").value };
+  if (tipe === "cetak") {
+    body.stok = angka($("f-stok").value);
+    body.halaman = angka($("f-halaman").value);
+  } else {
+    body.ukuran_mb = angka($("f-ukuran").value);
+  }
+  const hasil = await kirim("POST", "/buku", body);
+  if (hasil.ok) {
+    ["f-judul", "f-penulis", "f-stok", "f-halaman", "f-ukuran"].forEach((id) => ($(id).value = ""));
+  }
+  muatBuku();
+}
+
+function gantiTipeForm() {
+  const cetak = $("f-tipe").value === "cetak";
+  $("f-stok").style.display = cetak ? "" : "none";
+  $("f-halaman").style.display = cetak ? "" : "none";
+  $("f-ukuran").style.display = cetak ? "none" : "";
+}
+
+async function simulasi(jenis) {
+  if (jenis === "404") await kirim("GET", "/buku/999");
+  else if (jenis === "400") await kirim("GET", "/buku/abc");
+  else if (jenis === "405") await kirim("DELETE", "/buku");
+  else if (jenis === "500") await kirim("GET", "/simulasi-error");
+  else if (jenis === "koneksi") await kirim("GET", "/buku", undefined, "http://localhost:9/api");
+}
+
+$("btn-cari").addEventListener("click", muatBuku);
+$("btn-muat").addEventListener("click", () => { $("cari").value = ""; $("filter-tipe").value = ""; muatBuku(); });
+$("btn-tambah").addEventListener("click", tambah);
+$("f-tipe").addEventListener("change", gantiTipeForm);
+document.querySelectorAll("[data-sim]").forEach((b) => b.addEventListener("click", () => simulasi(b.dataset.sim)));
+gantiTipeForm();
+muatBuku();
+</script>
+</body>
+</html>
