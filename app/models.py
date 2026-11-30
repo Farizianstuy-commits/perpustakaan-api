@@ -105,3 +105,70 @@ class Buku:
             "tersedia": self.tersedia,
             "denda_per_hari": self.DENDA_PER_HARI,
         }
+
+
+class BukuCetak(Buku):
+    """Buku fisik: stok terbatas dan terkena denda keterlambatan."""
+
+    TIPE = "cetak"
+    DENDA_PER_HARI = 1000  # rupiah per hari
+
+    def __init__(self, id_buku, judul, penulis, stok, halaman):
+        super().__init__(id_buku, judul, penulis, stok)
+        self.halaman = halaman
+
+    @property
+    def halaman(self):
+        return self.__halaman
+
+    @halaman.setter
+    def halaman(self, nilai):
+        self.__halaman = validasi_bilangan_bulat(nilai, "halaman", minimum=1)
+
+    def deskripsi(self):  # Polymorphism: override
+        return f"{super().deskripsi()} ({self.halaman} halaman, stok {self.stok})"
+
+    def to_dict(self):
+        data = super().to_dict()
+        data["halaman"] = self.halaman
+        return data
+
+
+class BukuDigital(Buku):
+    """E-book: tidak terbatas stok dan tidak ada denda."""
+
+    TIPE = "digital"
+    DENDA_PER_HARI = 0
+
+    def __init__(self, id_buku, judul, penulis, ukuran_mb):
+        super().__init__(id_buku, judul, penulis, stok=0)
+        self.ukuran_mb = ukuran_mb
+
+    @property
+    def ukuran_mb(self):
+        return self.__ukuran_mb
+
+    @ukuran_mb.setter
+    def ukuran_mb(self, nilai):
+        if isinstance(nilai, bool) or not isinstance(nilai, (int, float)) or nilai <= 0:
+            raise ValidationError("Field 'ukuran_mb' harus berupa angka lebih dari 0")
+        self.__ukuran_mb = nilai
+
+    @property
+    def tersedia(self):  # Polymorphism: e-book selalu tersedia
+        return True
+
+    def pinjam(self):  # Polymorphism: tidak mengurangi stok
+        return None
+
+    def kembalikan(self):  # Polymorphism: tidak menambah stok
+        return None
+
+    def deskripsi(self):  # Polymorphism: override
+        return f"{super().deskripsi()} ({self.ukuran_mb} MB, akses tanpa batas)"
+
+    def to_dict(self):
+        data = super().to_dict()
+        data["stok"] = None  # None = tidak terbatas
+        data["ukuran_mb"] = self.ukuran_mb
+        return data
