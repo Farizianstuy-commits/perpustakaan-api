@@ -13,7 +13,7 @@ Proyek tugas: **Fundamental Pemrograman, OOP, Arsitektur REST API, dan Container
 ## Tautan Pengumpulan
 
 - Repositori GitHub : `https://github.com/Farizianstuy-commits/perpustakaan-api`
-- Video Tutorial (Google Drive, akses *Anyone with the link – Viewer*) : ``
+- Video Tutorial : `.`
 
 ---
 
