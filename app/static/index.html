@@ -36,6 +36,9 @@
   .log-item { margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed var(--line); }
   .ok { color:var(--ok); } .err { color:var(--err); }
   pre { margin:4px 0 0; white-space:pre-wrap; word-break:break-word; }
+  #notif { display:none; margin-top:10px; padding:8px 12px; border-radius:6px; font-size:.9rem; border:1px solid var(--line); }
+  #notif.notif-ok { display:block; color:var(--ok); border-color:var(--ok); }
+  #notif.notif-err { display:block; color:var(--err); border-color:var(--err); }
   #statistik { color:var(--muted); font-size:.85rem; margin-top:8px; }
 </style>
 </head>
@@ -52,6 +55,7 @@
       <input id="terlambat" type="number" placeholder="Hari terlambat (0)" min="0">
       <span style="color:var(--muted);font-size:.85rem">Dipakai oleh tombol Pinjam / Kembali di tabel.</span>
     </div>
+    <div id="notif" role="status"></div>
   </section>
 
   <section>
@@ -127,7 +131,19 @@ function tampilLog(metode, url, status, data) {
 
 // Semua komunikasi ke server lewat satu fungsi ini.
 // try-catch menangani koneksi gagal agar halaman tidak error.
-async function kirim(metode, path, body, base = API) {
+function tampilNotif(status, data) {
+  const el = $("notif");
+  const sukses = typeof status === "number" && status >= 200 && status < 300;
+  let pesan;
+  if (data && data.pesan) pesan = data.pesan;
+  else if (data && data.error) pesan = data.error.pesan;
+  else pesan = sukses ? "Permintaan berhasil" : "Permintaan gagal";
+  el.textContent = (sukses ? "✔ " : "✖ ") + "[" + (status || "tanpa respons") + "] " + pesan;
+  el.className = sukses ? "notif-ok" : "notif-err";
+}
+
+// catat=false dipakai untuk pemuatan ulang otomatis agar tidak menimpa log & notifikasi.
+async function kirim(metode, path, body, base = API, catat = true) {
   const opsi = { method: metode, headers: {} };
   if (body !== undefined) {
     opsi.headers["Content-Type"] = "application/json";
@@ -136,10 +152,15 @@ async function kirim(metode, path, body, base = API) {
   try {
     const res = await fetch(base + path, opsi);
     const data = await res.json().catch(() => null);
-    tampilLog(metode, base + path, res.status, data);
+    if (catat) {
+      tampilLog(metode, base + path, res.status, data);
+      tampilNotif(res.status, data);
+    }
     return { ok: res.ok, status: res.status, data };
   } catch (err) {
-    tampilLog(metode, base + path, "KONEKSI GAGAL", { pesan: "Tidak dapat menghubungi server: " + err.message });
+    const info = { error: { pesan: "Tidak dapat menghubungi server: " + err.message } };
+    tampilLog(metode, base + path, "KONEKSI GAGAL", info);
+    tampilNotif(0, info);
     return { ok: false, status: 0, data: null };
   }
 }
@@ -180,12 +201,12 @@ function gambar(buku) {
   tbody.append(tr);
 }
 
-async function muatBuku() {
+async function muatBuku(catat = false) {
   const params = new URLSearchParams();
   if ($("cari").value.trim()) params.set("q", $("cari").value.trim());
   if ($("filter-tipe").value) params.set("tipe", $("filter-tipe").value);
   const qs = params.toString() ? "?" + params.toString() : "";
-  const hasil = await kirim("GET", "/buku" + qs);
+  const hasil = await kirim("GET", "/buku" + qs, undefined, API, catat);
   $("tbody").textContent = "";
   if (hasil.ok) hasil.data.data.forEach(gambar);
   muatStatistik();
@@ -204,6 +225,7 @@ async function muatStatistik() {
 }
 
 async function transaksi(id, jenis) {
+  if ($("peminjam").value.trim() === "") $("peminjam").focus();
   const body = { peminjam: $("peminjam").value };
   if (jenis === "kembali") body.hari_terlambat = $("terlambat").value === "" ? 0 : Number($("terlambat").value);
   await kirim("POST", "/buku/" + id + "/" + jenis, body);
@@ -247,8 +269,8 @@ async function simulasi(jenis) {
   else if (jenis === "koneksi") await kirim("GET", "/buku", undefined, "http://localhost:9/api");
 }
 
-$("btn-cari").addEventListener("click", muatBuku);
-$("btn-muat").addEventListener("click", () => { $("cari").value = ""; $("filter-tipe").value = ""; muatBuku(); });
+$("btn-cari").addEventListener("click", () => muatBuku(true));
+$("btn-muat").addEventListener("click", () => { $("cari").value = ""; $("filter-tipe").value = ""; muatBuku(true); });
 $("btn-tambah").addEventListener("click", tambah);
 $("f-tipe").addEventListener("change", gantiTipeForm);
 document.querySelectorAll("[data-sim]").forEach((b) => b.addEventListener("click", () => simulasi(b.dataset.sim)));
