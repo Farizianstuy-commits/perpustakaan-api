@@ -6,14 +6,14 @@ Proyek tugas: **Fundamental Pemrograman, OOP, Arsitektur REST API, dan Container
 
 | | |
 |---|---|
-| Nama | `ISI_NAMA_LENGKAP` |
-| NIM | `ISI_NIM` |
-| Kelas | `ISI_KELAS` |
+| Nama | `Fariz Athallah Ilham` |
+| NPM | `2371020130` |
+| Kelas | `7.A` |
 
 ## Tautan Pengumpulan
 
-- Repositori GitHub : `ISI_LINK_REPOSITORI_GITHUB`
-- Video Tutorial (Google Drive, akses *Anyone with the link – Viewer*) : `ISI_LINK_VIDEO_GOOGLE_DRIVE`
+- Repositori GitHub : `https://github.com/Farizianstuy-commits/perpustakaan-api`
+- Video Tutorial (Google Drive, akses *Anyone with the link – Viewer*) : ``
 
 ---
 
